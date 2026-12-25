@@ -23,6 +23,7 @@ const SOCKS_HOST = '127.0.0.1';
 const SOCKS_PORT = Number(process.env.GROK_BRIDGE_SOCKS_PORT || 10811);
 const ADB = process.env.ADB_PATH || 'C:\\Windows\\adb.exe';
 const CLIENT_VERSION = process.env.GROK_CLIENT_VERSION || '1.0.106';
+const MAX_BODY = Number(process.env.GROK_BRIDGE_MAX_BODY || 32 * 1024 * 1024);
 
 const socksAgent = new SocksProxyAgent(SOCKS, { keepAlive: true });
 let cached = null;
@@ -229,8 +230,19 @@ const server = http.createServer(async (req, res) => {
   }
 
   const chunks = [];
-  req.on('data', (c) => chunks.push(c));
+  let total = 0;
+  let tooBig = false;
+  req.on('data', (c) => {
+    total += c.length;
+    if (total > MAX_BODY) { tooBig = true; return; }
+    chunks.push(c);
+  });
   req.on('end', async () => {
+    if (tooBig) {
+      res.writeHead(413, { 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: { message: `请求体超过上限（${MAX_BODY} 字节）` } }));
+      return;
+    }
     const body = chunks.length ? Buffer.concat(chunks) : null;
     try {
       if (!(await ensureTunnel(false))) {
