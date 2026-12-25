@@ -87,6 +87,8 @@ curl http://127.0.0.1:8791/health
 | `AGENTROUTER_BRIDGE_PORT` | AgentRouter 桥监听端口 | `8791` |
 | `AGENTROUTER_CRED_FILE` | 凭据文件 | `%USERPROFILE%\.dsh\.credentials.yaml` |
 | `AGENTROUTER_SOCKS_PORT` / `AGENTROUTER_SOCKS` | 同 Grok 桥 | `10811` |
+| `GROK_BRIDGE_MAX_BODY` | Grok 桥允许的最大请求体（字节），超过返回 413 | `33554432`（32 MB） |
+| `AGENTROUTER_BRIDGE_MAX_BODY` | AgentRouter 桥允许的最大请求体（字节） | `33554432`（32 MB） |
 
 ## 行为细节
 
@@ -95,6 +97,20 @@ curl http://127.0.0.1:8791/health
 - **超时**：Grok 上游 600 秒无响应才断开；刷新令牌 45 秒。
 - **日志**：Grok 桥打到标准输出；AgentRouter 桥同时写 `agentrouter-bridge.log`。
 - **密钥不落日志**：令牌与 Key 只在内存中使用，报错信息里也做了截断。
+- **请求体上限**：默认 32 MB（环境变量可调），超过直接回 `413`，并改成先收集再拼接，避免大请求把内存或 CPU 吃满。
+
+## 安全提示
+
+- 桥的本地端口**没有鉴权**：本机上任何程序都能直接调用你的额度。不要在共享电脑上常开，用完可以关掉。
+- 端口只绑定 `127.0.0.1`，请不要改成 `0.0.0.0` 或转发到公网。
+- 桥使用的是官方客户端的登录态与非公开接口，账号存在被风控/封禁的可能，风险由使用者自负。
+
+## 鸣谢
+
+- [socks-proxy-agent](https://github.com/TooTallNate/proxy-agents)：所有经 SOCKS5 的出口连接由它完成（MIT）。
+- [gost](https://github.com/ginuerzh/gost)：手机端作为 SOCKS5 出口的开源代理工具（本仓库不附带）。
+- Android platform-tools 的 `adb`：负责 USB 端口转发。
+- xAI Grok CLI 与 AgentRouter 提供上游服务；本项目与二者均无关联。
 
 ## 免责声明
 
