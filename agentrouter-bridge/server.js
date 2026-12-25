@@ -2,7 +2,7 @@
  * AgentRouter -> 本地 OpenAI 兼容桥
  * 监听 127.0.0.1:8791（可用环境变量 AGENTROUTER_BRIDGE_PORT 覆盖），把 dsh 请求转发到 https://agentrouter.org/v1
  * 走手机 SOCKS5（127.0.0.1:10811），自动拉起手机 gost 并 adb forward。
- * Key 从 %USERPROFILE%\.dsh\.credentials.yaml 的 AGENTROUTER_API_KEY 读取。
+ * Key 从 %USERPROFILE%\\.dsh\\.credentials.yaml 的 AGENTROUTER_API_KEY 读取。
  */
 const http = require('http');
 const https = require('https');
@@ -21,6 +21,7 @@ const SOCKS_HOST = '127.0.0.1';
 const SOCKS_PORT = Number(process.env.AGENTROUTER_SOCKS_PORT || 10811);
 const SOCKS = process.env.AGENTROUTER_SOCKS || `socks5h://${SOCKS_HOST}:${SOCKS_PORT}`;
 const LOG_FILE = path.join(__dirname, 'agentrouter-bridge.log');
+const MAX_BODY = Number(process.env.AGENTROUTER_BRIDGE_MAX_BODY || 32 * 1024 * 1024);
 
 const socksAgent = new SocksProxyAgent(SOCKS, { keepAlive: true });
 let tunnelCheckedAt = 0;
@@ -106,9 +107,17 @@ const server = http.createServer(async (req, res) => {
 
   await ensureTunnel();
 
-  let body = Buffer.alloc(0);
-  req.on('data', chunk => { body = Buffer.concat([body, chunk]); });
+  const chunks = [];
+  let total = 0;
+  let tooBig = false;
+  req.on('data', chunk => {
+    total += chunk.length;
+    if (total > MAX_BODY) { tooBig = true; return; }
+    chunks.push(chunk);
+  });
   req.on('end', () => {
+    if (tooBig) return sendJson(res, 413, { error: `请求体超过上限（${MAX_BODY} 字节）` });
+    const body = chunks.length ? Buffer.concat(chunks) : Buffer.alloc(0);
     const headers = {};
     for (const [k, v] of Object.entries(req.headers)) {
       const lower = k.toLowerCase();
