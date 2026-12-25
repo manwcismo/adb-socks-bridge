@@ -2,7 +2,7 @@
  * AgentRouter -> 本地 OpenAI 兼容桥
  * 监听 127.0.0.1:8791（可用环境变量 AGENTROUTER_BRIDGE_PORT 覆盖），把 dsh 请求转发到 https://agentrouter.org/v1
  * 走手机 SOCKS5（127.0.0.1:10811），自动拉起手机 gost 并 adb forward。
- * Key 从 %USERPROFILE%\\.dsh\\.credentials.yaml 的 AGENTROUTER_API_KEY 读取。
+ * Key 从 %USERPROFILE%\.dsh\.credentials.yaml 的 AGENTROUTER_API_KEY 读取。
  */
 const http = require('http');
 const https = require('https');
